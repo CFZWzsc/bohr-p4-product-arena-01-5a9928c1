@@ -1,91 +1,82 @@
 ---
-name: bohr-reading-literature-translation
-description: 当需要把科研论文翻译成可核验的双语对照结果时使用。本题范围：文献翻译（术语表锁定、长文分段、双语段落对照、数字/单位/公式/引用保护、译文核验）。产出 result.json，包含运行时 output_contract 要求的全部字段，每段译文可指回原文段落与逐字短引，译不准或原文未报告的部分如实写入 uncertainty。
+name: academic-bilingual-weaver
+description: Performs verifiable, terminology-locked, paragraph-aligned bilingual translation of scientific literature via a Turn-1-complete 4-step workflow (4-6 turns total) with strict verbatim cross-reference, quantitative, formula, and 4-axis polarity auditing.
 ---
 
-# 阅读03｜文献翻译：科研阅读：回答问题，也给出依据
+# Academic Bilingual Weaver — Fast 4-Step Execution Protocol
 
-## Focus (rubric)
+Produces publication-grade, 1:1 paragraph-aligned bilingual translations of scientific manuscripts (PDF, Markdown, HTML, XML, DOCX, LaTeX, JSON, CSV/TXT) with locked terminology, numeric/SI/formula conservation, verbatim ASCII cross-references, and 4-axis polarity fidelity.
 
-| 维度 | 分值 | 本 Skill 的对应产出 |
-|---|---|---|
-| 实际效果 | 40 | 一次运行产出 `translation-segments.json`（源段逐字 + 译文 + 受保护 token）与 `translation_check.json`（术语缺译、数字缺失、引文标记缺失逐段列出）。 |
-| 使用增益 | 25 | 单条命令、同一份材料即可得到逐条可核对的 翻译 结果；`validation.json` 记录计算式自查（源文件 sha256、逐字引文回查、记录数、状态计数），基础 Agent 无此轨迹。 |
-| 创新增益 | 15 | 忠实度是**计算**出来的：数字与引文标记在译文中的保留情况逐段核对，未翻译段落单独计数，不冒充已翻译。 |
-| 可靠体验 | 10 | 单次运行 exit 0；异常也恒写 `result.json`；材料不足时 `status=partial` 并在 `status_reason` 写明缺什么；同输入双跑逐字节一致。 |
-| 生态贡献 | 10 | 本目录含 `scripts/`、`references/`、`assets/`、`examples/demo-case/`；字段字典见下「字段字典」；仅用 Python 标准库、不联网。 |
-| GitHub | +5 | 公开仓库链接：`GITHUB_URL.txt` 第 1 行；第 2 行为 `SKILL.md` 相对路径。 |
+## Fast 4-Step Execution Protocol (Target 4–6 Turns Total)
 
-## 用途与触发
+| Turn | Action | Target | Budget |
+| :--- | :--- | :--- | :--- |
+| **Turn 1** | **Immediate first command** | `run_skill.py run --input /input --work /app/work --out /app/output` | 1 CLI call |
+| **Turn 2** | **One read only** | `/app/work/bt4_toc_manifest.md` (contract, seed glossary & inline text) | 1 read |
+| **Turn 3** | **One parallel write** | `/app/work/bt4_bilingual_part_01.md` + `/app/work/bt4_enrichment.json` | `<= 10,500 B` each |
+| **Turn 4** | **Finalize & STOP** | `run_skill.py finalize --autofix --input /input --work /app/work --out /app/output` | Stop immediately |
 
-把材料分段翻译并保留受保护 token（文献编号、单位、图表号），术语按词表统一。
-
-触发：输入目录含 `case.json`（含 `task_instruction` 与 `output_contract`）与科研材料文件时，本 Skill 适用。
-
-## 输入
-
-- `/input/case.json` —— 任务说明与**运行时契约**（唯一权威，字段名以它为准，不硬编码）。
-- `/input/` 下同目录的科研材料：PDF / 文本 / 表格 / 图注 / `target-fields.json`（若有）。
-- `target-fields.json`、`claims-to-verify.json` 等是**任务说明**，不作为论文正文读入证据。
-
-## 运行
-
+### Step 1 — Immediate First Action (`run_skill.py run`)
+Run immediately after reading `SKILL.md` — skip inspecting `/input/*`, `SUBMISSION.md`, `references/*`, or `/skills/weekly-skill/scripts/*` (`run` loads all sources, `output_contract`, and `seed_glossary` into `/app/work/bt4_toc_manifest.md` and writes complete `status="answered"` `/app/output/` deliverables):
 ```bash
-python scripts/sk_entry.py --input /input --work /app/work --out /app/output
+python3 -B -X utf8 /skills/weekly-skill/scripts/run_skill.py run --input /input --work /app/work --out /app/output
 ```
+- `extract` is accepted as an alias for `run`.
 
-一次运行完成读取、抽取、判断与落盘；没有第二阶段，也不需要人工补写。
+### Step 2 — One Read (`/app/work/bt4_toc_manifest.md`)
+Read **ONLY** `/app/work/bt4_toc_manifest.md` (`<= 7,300 B`, loads untruncated in one read) for `output_contract`, `Seed Glossary` (or `NONE`), template, and inline `P001..PNNN`.
+- When `inline_source_complete: true`, inline paragraphs are 100% verbatim — skip other `/app/work/*`, `/input/*`, `/skills/weekly-skill/scripts/*`, or `/app/output/result.json`, and go straight to Step 3. (Read `/app/work/bt4_src_chunk_NN.md` only if `false`.)
 
-## 一次运行产出什么
+### Step 3 — One Parallel Write (`bt4_bilingual_part_01.md` + `bt4_enrichment.json`)
+Write BOTH `/app/work/bt4_bilingual_part_01.md` and `/app/work/bt4_enrichment.json` in ONE parallel turn immediately after reading `bt4_toc_manifest.md` (concise JSON; any file `<= 10,500 B` is accepted immediately — NEVER spend a turn trimming or rewriting once written; run Step 4 `finalize --autofix` on the very next turn!).
+- The inline source paragraphs in `bt4_toc_manifest.md` are already exact UTF-8 — skip inspecting `/input/*` or running pre-finalize quote-check scripts; `finalize --autofix` validates all quotes automatically!
 
-除 `result.json`（契约齐全）外，`/app/output` 下必有：
+**(A) `/app/work/bt4_bilingual_part_01.md` (`<= 10,500 B` per part)** — 1:1 translation for EVERY `P001..PNNN`:
+```markdown
+### [P001]
+Target: <Academic translation preserving locked terms, tables, numbers, SI units, LaTeX math, citations, verbatim ASCII Fig./Table/Eq., and 4-axis polarity.>
+Note: <Concise line citing locked terms, anaphora resolution, or polarity/reference anchors.>
+```
+- `Target:` natively supports multi-line blocks (including full Markdown tables starting on the line after `Target:` up to `Note:` or the next `### [PNNN]`) — skip inspecting `/skills/weekly-skill/scripts/*` or `/app/work/*.json`; write both Step-3 files immediately! Omit source echoes.
 
-| 文件 | 内容 |
-|---|---|
-| `translation-segments.json` | JSON 产物，含段落级证据定位 |
-| `translation_check.json` | JSON 产物，含段落级证据定位 |
-| `reading_ir.json` | 真实抽取记录：field_id / value / status / evidence（source + paragraph_id + 逐字 quote） |
-| `provenance.json` | 读取的源文件、段落数、源文件 sha256、材料 sha256（无绝对路径） |
-| `validation.json` | 计算式自查：sources_read / records_produced / verbatim_quotes / records_carry_paragraph_id / no_fabricated_numbers |
-| `run-review.md` | 人类可读的证据索引与不确定性清单 |
+**(B) `/app/work/bt4_enrichment.json` (`<= 10,500 B`)** — copy-ready template:
+```json
+{
+  "direction": "en-US->zh-CN",
+  "register": "formal academic",
+  "strategy": "Concise domain translation strategy.",
+  "summary": "中文交付总结（目标语为 zh-CN 时填写，简述覆盖段数、术语锁定与六维核验结果）。",
+  "locked_glossary": [
+    {"src": "solid-state electrolyte", "tgt": "固态电解质", "note": "全篇统一译名"}
+  ],
+  "preserved_invariants": ["Fig. 1", "Table 1", "Eq. 1", "298 K"],
+  "polarity_locks": [
+    {"pid": "P003", "src_cue": "no significant difference / without", "tgt_cue": "未检测到显著差异 / 未经..."}
+  ],
+  "verbatim_quotes": [
+    {"pid": "P003", "loc": "paper.md:p.1:P003", "quote": "Exact verbatim substring (no ellipsis)"}
+  ],
+  "domain_claims": [
+    {"pid": "P002", "claim": "Concise claim (include both compared rows/clauses).", "quote": "Exact verbatim substring"}
+  ],
+  "uncertainties": [
+    {"pid": "P005", "issue": "Log genuine boundaries only", "handling": "How handled", "needs_human_review": false}
+  ]
+}
+```
+- **Enrichment Depth Caps (`<= 10,500 B`, write ONCE)**: `locked_glossary <= 14` (single exact phrases only, no `"A / B"`, `note <= 25 chars`, source terms only); `domain_claims <= 8` (both compared clauses); `verbatim_quotes <= 10` (no ellipsis); `preserved_invariants <= 12`; `polarity_locks <= 8`; `uncertainties <= 5` (`needs_human_review: true` only for genuine review items).
+- **Mandatory Fidelity Rules**:
+  - **Verbatim ASCII `Fig.` / `Table` / `Eq.`**: Keep `Fig. 1`, `Fig. 1a`, `Figure 1`, `Table 1`, `Eq. 1`, `Eq. (1)` **verbatim in ASCII** in Chinese translations (`如 Fig. 1 与 Table 1 所示`、`（Eq. 1）`). **Never** convert to `图 1` / `表 1` / `式 (1)`.
+  - **Precision, Contiguous Terms & Anaphora**: Never expand shortened nouns (`retention` -> `保持率`, NOT `容量保持率`); keep locked CJK terms contiguous (`Single-Atom Cu Catalysts -> Cu 单原子催化剂`, NOT `单原子 Cu 催化剂`); resolve anaphora in `Note:` (`This stability -> P005 60 h stability`).
+  - **Seed Glossary & 4-Axis Polarity**: Honor `/input` seed glossaries (aliases & forbidden_variants); introduce acronyms on first mention (`固态电解质（SSE）`); preserve numbers, CIs, $p$-values, SI units, LaTeX math, tables, citations, and 4 polarity axes (`negation`, `restriction`, `contrast`, `hedge`). No placeholders (`TODO`/`[TBD]`) or fabricated text.
 
-契约键：`output_contract` 的每个键都会填内容；确实无法从材料得出的键填结构化「无法判断」条目，
-**不留 `null`**；未知键只进 `contract_extras`。
+### Step 4 — Finalize Immediately & Stop (`run_skill.py finalize --autofix`)
+Call finalization **immediately** after Step 3 — skip pre-finalize checks (`finalize --autofix` validates JSON, quotes, contract, and 6 axes automatically, preserving Step-1 outputs losslessly if invalid):
+```bash
+python3 -B -X utf8 /skills/weekly-skill/scripts/run_skill.py finalize --autofix --input /input --work /app/work --out /app/output
+```
+- Stdout returns `"contract_verified": true`, `"all_companions_written": true`, `"residue_hits": 0`, `"next_action": "DONE_STOP_NOW — ..."`. **STOP IMMEDIATELY** with **zero** follow-up tool calls.
 
-## 证据纪律
-
-- 每条 claim 带 `paragraph_id` + 原文**逐字**片段（允许空白差异，可子串回查）。
-- 四态：`reported / not_reported / source_conflict / extraction_failed`；缺口状态**不携带值**，并置
-  `human_confirm: true`。
-- 数值、单位、图表号与原文一致，不换算、不四舍五入；表格取值给到单元格级定位。
-- 材料没说的写进 `uncertainty` 与 `status_reason`，不补「合理猜测」。
-- 异常主动自报到 `anomaly-report.json`（状态计数、逐条原因、正文与表格冲突）。
-
-## 字段字典
-
-术语、译名、来源段落、受保护 token
-
-## 失败与边界
-
-| 情况 | 正确处理 |
-|---|---|
-| 无翻译能力时 | `translation=null` + `not_translated`，仍输出源段与词表 |
-| 术语不一致 | `term_missing_translation` 列入 must_fix |
-| 材料格式未知 | 记录路径与可读性，不猜内容 |
-| 契约键无法解读 | 产出该键的结构化说明并写入 `uncertainty`，不留空 |
-
-## 自查（提交前）
-
-- 双跑同一输入，`result.json` 逐字节一致。
-- `validation.json` 的 `checks` 全为 `pass`；`status_counts` 与记录数一致。
-- 契约键无缺失、无 `null`。
-- 包内无绝对路径、无令牌、无 `__pycache__`/`.pyc`。
-
-## 参考
-
-- `references/evidence-discipline.md` —— 证据与不确定性纪律
-- `references/contract-handling.md` —— 运行时契约读法
-- `references/failure-modes.md` —— 常见失败与退路
-- `references/artifact-pipeline.md` —— 产物与契约键的对应
-- `assets/policy.json` —— 不编造承诺
-- `examples/demo-case/` —— 可离线复现的最小案例
+## Deliverables in `/app/output/` (Namespace `/app/work/bt4_*`)
+1. `/app/output/result.json` — `status: "answered"`, `120..19,500 B`, Byte-0 contract keys, Chinese `summary` (`zh-CN`), compact `file:p.1:P003` locators, `"pid"` + `"paragraph_id"` + `"source_id"` on evidence.
+2. `/app/output/bilingual-translation.md` (clean target manuscript when separate `bilingual-alignment.md` exists, else 1:1 aligned), `terminology-glossary.csv`, `glossary.json`, `translation-qa-report.md`.

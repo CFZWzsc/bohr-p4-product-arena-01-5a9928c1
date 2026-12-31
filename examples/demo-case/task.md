@@ -1,14 +1,9 @@
-# Demo task
+# Illustrative Demo Task — Scientific Literature Bilingual Translation
 
-Translate the synthetic English paper in the same directory into Chinese as an
-auditable bilingual result:
+Translate `sample_excerpt.md` from English (`en-US`) into formal peer-reviewed Chinese (`zh-CN`).
 
-- build a glossary and use one translation per term throughout;
-- keep one translated segment per source paragraph, with stable paragraph ids;
-- preserve numbers, units, formulas, figure numbers and citation markers exactly;
-- keep negation and limiting conditions (for example "was not reported");
-- give the basis for each non-trivial translation choice;
-- list anything that needs human confirmation.
-
-Anything not stated in the source must be reported as an uncertainty, not
-translated into a new claim. This is a synthetic example, not official case output.
+Requirements:
+1. Lock core electrocatalysis terminology across title, abstract, body, table headers, and figure caption, honoring the seed glossary in `case.json`.
+2. Preserve 1:1 paragraph alignment (`P001..PNNN`) with zero skipped sentences or placeholder text.
+3. Conserve all numerical values, confidence intervals, SI units, LaTeX formulas, citation markers, and negation/hedging polarity.
+4. Emit `/app/output/result.json`, `/app/output/bilingual-translation.md`, `/app/output/terminology-glossary.csv`, and `/app/output/translation-qa-report.md`.

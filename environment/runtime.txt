@@ -1,3 +1,8 @@
-python >=3.10
-stdlib-only
-no-network
+python>=3.10
+# Core pipeline runs exclusively on Python 3.10+ standard library.
+# Optional PDF extraction backends are lazily imported inside try/except ImportError:
+#   pypdf>=4.0
+#   pdfplumber>=0.10
+# Optional system CLI fallbacks detected at runtime via shutil.which:
+#   pdftotext (poppler-utils)
+#   pdftoppm + tesseract (only when a PDF page lacks an embedded text layer)
